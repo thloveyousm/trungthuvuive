@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Trung Thu – bongiu 🌕🐦</title>
+  <meta name="description" content="Mini game Flappy Bird để mở bất ngờ Trung Thu – 1 file HTML/CSS/JS thuần." />
+  <style>
+    :root{ --bg1:#070b14; --bg2:#0f1a32; --glow:#ffd37a; --lantern:#ffb44d; --moon:#fff7d6; --card:#ffffff12; --card-b:#ffffff33; --ok:#b9ffb1; --ng:#ffd7d7; }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; color:#f6f7fb; font-family: ui-sans-serif, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:radial-gradient(1000px 600px at 70% 0%, #1b2a52 0%, transparent 60%), linear-gradient(to bottom, var(--bg1), var(--bg2)); overflow:hidden}
+
+    .moon{position:fixed; right:8vw; top:7vh; width:140px; height:140px; border-radius:50%; z-index:1;
+      background:radial-gradient(circle at 35% 35%, #fff, var(--moon) 40%, #ffd27a 62%, #e9b54f 75%, rgba(0,0,0,.05) 77%);
+      box-shadow:0 0 90px 12px #ffd47a55, inset -12px -14px 34px rgba(0,0,0,.18)}
+    .stars{position:fixed; inset:0; pointer-events:none; z-index:0}
+    .star{position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; opacity:.8; filter:drop-shadow(0 0 6px #fff)}
+    @keyframes twinkle{0%,100%{opacity:.25} 50%{opacity:1}}
+
+    .hud{position:fixed; top:12px; left:50%; transform:translateX(-50%); display:flex; gap:10px; z-index:5}
+    .pill{backdrop-filter:blur(8px); background:var(--card); border:1px solid var(--card-b); padding:8px 12px; border-radius:999px; font-weight:700; text-shadow:0 1px 0 #0006}
+    .pill b{color:var(--ok)}
+
+    .wrap{position:relative; height:100dvh; width:100vw; display:grid; place-items:center; z-index:2}
+    .card{width:min(860px, 92vw); backdrop-filter:blur(8px); background:var(--card); border:1px solid var(--card-b); border-radius:24px; padding:24px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    h1{font-size:clamp(34px,7vw,62px); margin:6px 0 8px; font-weight:800}
+    .subtitle{opacity:.9; margin:0 0 10px; font-weight:600}
+    .rules{opacity:.92; margin:8px auto 14px; max-width:62ch; line-height:1.6}
+    .cta{display:flex; flex-wrap:wrap; gap:10px; justify-content:center}
+    .btn{border:none; padding:12px 16px; border-radius:999px; font-weight:800; cursor:pointer; color:#1a1b22; background:linear-gradient(#ffe6a8,#ffb84d); box-shadow:0 6px 18px rgba(0,0,0,.3), inset 0 1px 0 #fff9; transition:transform .15s ease, box-shadow .15s ease}
+    .btn:hover{transform:translateY(-1px); box-shadow:0 10px 24px rgba(0,0,0,.35), inset 0 1px 0 #fff9}
+    .btn.alt{background:linear-gradient(#e5ebff,#b9c3ff)}
+    .tip{font-size:13px; opacity:.7; margin-top:6px}
+
+    /* Game stage */
+    .stage{position:fixed; inset:0; display:grid; place-items:center; z-index:3}
+    canvas#game{width:min(900px, 96vw); height:min(600px, 70vh); border-radius:22px; border:1px solid #ffffff22; background:linear-gradient(#0b1736, #0c1e42)}
+    .overlay{
+      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      text-align:center; font-weight:900; font-size:24px; letter-spacing:.5px; color:#fff;
+      text-shadow:0 0 10px #0009, 0 0 20px #0007; pointer-events:none; z-index:5
+    }
+
+    /* Surprise Modal */
+    .modal{position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.65); z-index:10}
+    .modal.open{display:grid}
+    .modal-card{width:min(900px,92vw); max-height:88vh; overflow:auto; background:#0b1020; border:1px solid #ffffff2b; border-radius:20px; padding:16px 16px 20px; box-shadow:0 10px 30px rgba(0,0,0,.4)}
+    .modal h2{font-size: clamp(28px, 6vw, 48px); margin:4px 0 8px; color:var(--moon); font-weight:800}
+    .letter{white-space:pre-line; line-height:1.7; font-size:16px; opacity:.95; transition: filter .25s ease, opacity .25s ease}
+    .grid{margin-top:12px; display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+    .grid img{width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:14px; border:1px solid #ffffff1f}
+    .close{margin-top:12px}
+
+    /* Confetti canvas */
+    #fx{position:fixed; inset:0; pointer-events:none; z-index:9}
+
+    /* --- Moon Story (Chu Cuoi -> Chi Hang) --- */
+    .story {position: fixed; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.35); z-index: 12;}
+    .story.show { display: grid; animation: storyIn .4s ease both; }
+    @keyframes storyIn { from { opacity:0 } to { opacity:1 } }
+
+    .scene {position: relative; width:min(900px, 96vw); height:min(520px, 64vh);
+      border:1px solid #ffffff26; border-radius:24px;
+      background: radial-gradient(800px 520px at 70% 10%, #1c2a55 0%, transparent 60%), linear-gradient(#0b1736, #0c1e42);
+      overflow: hidden; box-shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+    .scene .moon2{position:absolute; right:5%; top:6%; width:140px; height:140px; border-radius:50%;
+      background:radial-gradient(circle at 35% 35%, #fff, var(--moon) 40%, #ffd27a 62%, #e9b54f 75%, rgba(0,0,0,.05) 77%);
+      box-shadow:0 0 90px 12px #ffd47a55, inset -12px -14px 34px rgba(0,0,0,.18); filter: saturate(1.1);
+    }
+
+    .char { position:absolute; bottom:10%; width:180px; height:220px; }
+    .cuoi { left:7%; }
+    .hang { right:20%; filter: drop-shadow(0 0 10px #fff5); }
+    .char img.char-img{ width:100%; height:100%; object-fit:contain; }
+    .hang img.char-img{ filter: drop-shadow(0 0 10px #fff5); }
+
+    /* Flying envelope */
+    .letterfly {
+      position:absolute; bottom:45%; left:18%;
+      width:46px; height:32px; border-radius:6px;
+      background: linear-gradient(#fff,#f2f2f2);
+      border:1px solid #ffffffaa;
+      box-shadow:0 4px 10px rgba(0,0,0,.35);
+      transform: translateX(0) translateY(0) rotate(0deg);
+      opacity:0;
+    }
+    .play .letterfly { opacity:1; animation: fly 4.2s cubic-bezier(.25,.8,.25,1) .4s forwards; }
+    @keyframes fly {
+      0% { transform: translate(0,0) rotate(0deg); }
+      60% { transform: translate(350px,-40px) rotate(8deg); }
+      100% { transform: translate(540px,-10px) rotate(2deg); }
+    }
+
+    /* Cuoi waves */
+    .arm { transform-origin: 80% 20%; }
+    .play .arm { animation: wave .9s ease-in-out .1s 2 alternate; }
+    @keyframes wave { from { transform: rotate(0deg) } to { transform: rotate(-22deg) } }
+
+    /* Chi Hang receive glow */
+    .halo {
+      position:absolute; inset:auto; right:18%; bottom:12%;
+      width:220px; height:220px; border-radius:50%;
+      background: radial-gradient(#fff8, transparent 60%);
+      opacity:0; filter: blur(8px);
+    }
+    .play .halo { animation: glow 1.6s ease .9s forwards; }
+    @keyframes glow {
+      0% { opacity:0; transform: scale(.8); }
+      60% { opacity:.9; transform: scale(1.06); }
+      100% { opacity:.4; transform: scale(1); }
+    }
+
+    .play.storyEnd { animation: storyOut .6s ease .2s both; }
+    @keyframes storyOut { to { opacity:0 } }
+
+    @media (prefers-reduced-motion: reduce){ canvas#game{transition:none} }
+
+    /* ====== PASSWORD LOCK (NEW) ====== */
+    .lock {
+      margin-top: 12px;
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+      padding: 14px;
+      border: 1px dashed #ffffff33;
+      border-radius: 14px;
+      background: #0b1020aa;
+    }
+    .lock h3{ margin: 0; font-size: clamp(16px, 3.4vw, 18px); font-weight: 800; }
+    .lock small{ opacity:.8 }
+    .lock .row{ display: flex; gap: 8px; width: 100%; justify-content: center; }
+    .inp{
+      width: min(360px, 80vw); padding: 10px 12px; border-radius: 12px; border:1px solid #ffffff2b;
+      background:#0b1020; color:#fff; font-weight:700; text-align:center;
+    }
+    .err{ font-size: 13px; color: var(--ng); min-height: 18px; }
+    .shake{ animation: shake .25s ease }
+    @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+    /* Blur letter & grid until unlocked */
+    .locked #letter, .locked #grid { filter: blur(10px) brightness(.7); pointer-events:none; user-select:none; }
+    .locked #closeModal{ display: none; } /* Chỉ cho đóng sau khi mở khóa */
+  </style>
+</head>
+<body>
+  <div class="stars" id="stars"></div>
+  <div class="moon" aria-hidden="true"></div>
+
+  <div class="hud">
+    <div class="pill">Tặng riêng <b id="who"></b></div>
+    <div class="pill">Điểm: <b id="scoreHud">0</b> / <span id="goalHud">0</span></div>
+  </div>
+
+  <div class="wrap">
+    <div class="card" id="intro">
+      <p class="subtitle">Mini game mở quà Trung Thu</p>
+      <h1>Flappy Moonbird 🌕🐦</h1>
+      <p class="rules">Giữ chú chim nhỏ bay qua các **cổng trăng** (ống khói). Mỗi cổng = 1 điểm. Khi đạt đủ <b id="goalText"></b> điểm, bí mật sẽ mở ra. Chạm màn hình / nhấn <b>Space</b> để bay lên.</p>
+      <div class="cta">
+        <button class="btn" id="startBtn">Bắt đầu</button>
+        <button class="btn alt" id="practiceBtn">Luyện thử (mục tiêu 6)</button>
+      </div>
+      <div class="tip">* Bạn có thể chỉnh độ khó, mục tiêu, ảnh & thư trong phần CONFIG dưới đây.</div>
+    </div>
+  </div>
+
+  <div class="stage" aria-hidden="true">
+    <canvas id="game"></canvas>
+    <div class="overlay" id="overlay"></div>
+  </div>
+
+  <canvas id="fx"></canvas>
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal-card locked" id="modalCard">
+      <h2 id="title"></h2>
+
+      <!-- PASSWORD LOCK UI (NEW) -->
+      <div class="lock" id="lockBox" role="group" aria-label="Nhập mật khẩu để mở thư">
+        <h3>🔒 Mật khẩu để mở thư</h3>
+        <small id="hintTxt"></small>
+        <div class="row">
+          <input id="pw" class="inp" type="password" placeholder="Nhập mật khẩu..." autocomplete="off" />
+          <button class="btn" id="unlockBtn">Mở khoá</button>
+        </div>
+        <div class="err" id="err"></div>
+      </div>
+
+      <div class="letter" id="letter"></div>
+      <div class="grid" id="grid"></div>
+      <button class="btn close" id="closeModal">Đóng</button>
+    </div>
+  </div>
+
+  <audio id="bgm" loop></audio>
+  <!-- optional: <audio id="ting" src="./sounds/ting.mp3" preload="auto"></audio> -->
+
+  <!-- Chu Cuoi -> Chi Hang mini scene -->
+  <div class="story" id="story">
+    <div class="scene">
+      <div class="moon2" aria-hidden="true"></div>
+
+      <!-- Chu Cuoi -->
+      <div class="char cuoi" aria-hidden="true">
+        <img src="./images/cuoi.png" alt="Chú Cuội" class="char-img">
+      </div>
+
+      <!-- Chi Hang -->
+      <div class="char hang" aria-hidden="true">
+        <img src="./images/hang.png" alt="Chị Hằng" class="char-img">
+      </div>
+
+      <!-- envelope -->
+      <div class="letterfly" aria-hidden="true"></div>
+      <div class="halo" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script>
+    // ===== CONFIG =====
+    const CONFIG = {
+      herName: 'Bé Bống',
+      goalScore: 15,          // Điểm cần để mở bất ngờ
+      gravity: 0.45,
+      flapStrength: -8.2,
+      pipeGap: 150,
+      pipeSpacing: 240,
+      pipeSpeed: 3.2,
+      messageTitle: 'Thân gửi tặng bạn Bống 🌕',
+      surpriseText: `Chúc em một mùa Trăng thật hạnh phúc hehe\nCảm ơn em vì đã kiên nhẫn chơi tới đây =)).\nMong mọi điều ước của em, anh và của chúng ta đều thành thật. \nIu em rất rất nhìu 💛`,
+      gallery: [
+        './images/anh1.jpg',
+        './images/anh2.jpg',
+        './images/anh3.jpg'
+      ],
+      music: './music/nhac.mp3',
+
+      /* ===== PASSWORD (NEW) ===== */
+      password: '2416',         // Đổi mật khẩu tại đây
+      passwordHint: 'Gợi ý: Có 3 hàng đèn, mỗi hàng 4 chiếc; mỗi chiếc có 2 ngọn nến. Gió đã thổi tắt 1/3 tổng số ngọn nến!!. 🎑'
+    };
+
+// === Mobile/Low-end optimization ===
+const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+if (isMobile) {
+  CONFIG.pipeSpeed = 2.4;
+  CONFIG.gravity = 0.35;
+  CONFIG.flapStrength = -7;
+  CONFIG.pipeGap = 180;
+  document.body.style.overflow = "hidden";
+}
+
+    // ===== Helpers =====
+    const $ = (s, el=document) => el.querySelector(s);
+    const create = (t, p={}) => Object.assign(document.createElement(t), p);
+    const rand = (a,b) => a + Math.random()*(b-a);
+
+    $('#who').textContent = CONFIG.herName;
+    $('#goalHud').textContent = CONFIG.goalScore; $('#goalText').textContent = CONFIG.goalScore;
+
+    // Stars
+    const starWrap = $('#stars');
+    const STAR_COUNT = isMobile ? 90 : 160;
+    for(let i=0;i<STAR_COUNT;i++){
+      const st = create('i', {className:'star'});
+      const x=Math.random()*100, y=Math.random()*100, s=Math.random()*2+.6;
+      st.style.left=x+'%'; st.style.top=y+'%'; st.style.width=s+'px'; st.style.height=s+'px';
+      st.style.animation=`twinkle ${3+Math.random()*4}s ease-in-out ${Math.random()*4}s infinite`;
+      starWrap.appendChild(st);
+    }
+
+    // Music (autoplay after first click)
+    const audio = $('#bgm'); 
+    if (CONFIG.music) { 
+      audio.src = CONFIG.music;
+      audio.volume = 0.7;
+      document.addEventListener('click', () => audio.play().catch(()=>{}), { once: true });
+    }
+
+    // ===== Game Objects =====
+    const cvs = $('#game');
+    const ctx = cvs.getContext('2d');
+// === Responsive canvas size ===
+function resizeCanvas() {
+  const ratio = 900 / 600;
+  // base on viewport, but clamp to 900px wide / 600px high logical size
+  let w = Math.min(window.innerWidth * 0.96, 900);
+  let h = w / ratio;
+  if (window.innerHeight * 0.75 < h) h = window.innerHeight * 0.75;
+  w = h * ratio;
+  cvs.width = Math.max(320, Math.floor(w));
+  cvs.height = Math.max(220, Math.floor(h));
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', resizeCanvas);
+
+    let bird, pipes, score, running=false, raf=null, lastSpawnX=0;
+
+    function resetGame(){
+      bird = { x: cvs.width*0.25, y: cvs.height*0.5, r: 24, vy: 0 };
+      pipes = []; score = 0; lastSpawnX = cvs.width;
+      $('#scoreHud').textContent = score; $('#overlay').textContent = '';
+    }
+
+    function spawnPipe(){
+      const gap = CONFIG.pipeGap;
+      const topH = rand(60, cvs.height-160-gap);
+      const bottomY = topH + gap;
+      const w = 70;
+      pipes.push({ x: cvs.width+10, y: 0, w, h: topH, passed:false });
+      pipes.push({ x: cvs.width+10, y: bottomY, w, h: cvs.height-bottomY, passed:true });
+    }
+
+    function drawBackground(){
+      const grd = ctx.createLinearGradient(0,0,0,cvs.height);
+      grd.addColorStop(0,'rgba(255,255,255,0.02)');
+      grd.addColorStop(1,'rgba(0,0,0,0.25)');
+      ctx.fillStyle = grd; ctx.fillRect(0,0,cvs.width,cvs.height);
+    }
+
+    const birdImg = new Image();
+    birdImg.src = "./images/bird.png";
+
+    function drawBird() {
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      const angle = Math.max(-0.6, Math.min(0.6, bird.vy / 10));
+      ctx.rotate(angle);
+      ctx.drawImage(birdImg, -bird.r, -bird.r, bird.r * 2, bird.r * 2);
+      ctx.restore();
+    }
+
+    function drawPipes(){
+      pipes.forEach((p)=>{
+        const g = ctx.createLinearGradient(p.x, p.y, p.x+p.w, p.y);
+        g.addColorStop(0,'#1aa2d6'); g.addColorStop(1,'#49d2ff');
+        ctx.fillStyle = g;
+        ctx.fillRect(p.x,p.y,p.w,p.h);
+        ctx.fillStyle = '#a7f0ff';
+        ctx.fillRect(p.x-2,p.y,p.w+4,10);
+      });
+    }
+
+    function update(){
+      if(!running) return;
+      ctx.clearRect(0,0,cvs.width,cvs.height);
+      drawBackground();
+
+      bird.vy += CONFIG.gravity; bird.y += bird.vy;
+
+      if(pipes.length===0 || (pipes[pipes.length-1].x < cvs.width - CONFIG.pipeSpacing)) spawnPipe();
+
+      for(let i=0;i<pipes.length;i+=2){
+        const top=pipes[i], bottom=pipes[i+1];
+        top.x -= CONFIG.pipeSpeed; bottom.x -= CONFIG.pipeSpeed;
+        if(!top.passed && top.x + top.w < bird.x - bird.r){
+          score++; top.passed=true; $('#scoreHud').textContent = score;
+          if(score>=CONFIG.goalScore){ win(); return; }
+        }
+      }
+
+      pipes = pipes.filter(p=> p.x + p.w > -10);
+
+      for(let i=0;i<pipes.length;i+=2){
+        const t=pipes[i], b=pipes[i+1];
+        if(circleRectOverlap(bird.x,bird.y,bird.r, t.x,t.y,t.w,t.h) ||
+           circleRectOverlap(bird.x,bird.y,bird.r, b.x,b.y,b.w,b.h)){
+          return lose();
+        }
+      }
+      if(bird.y - bird.r < 0 || bird.y + bird.r > cvs.height){ return lose(); }
+
+      drawPipes();
+      drawBird();
+
+      raf = requestAnimationFrame(update);
+    }
+
+    function circleRectOverlap(cx,cy,cr, rx,ry,rw,rh){
+      const nx = Math.max(rx, Math.min(cx, rx+rw));
+      const ny = Math.max(ry, Math.min(cy, ry+rh));
+      const dx = cx-nx, dy = cy-ny;
+      return dx*dx + dy*dy < cr*cr;
+    }
+
+    function flap(){ bird.vy = CONFIG.flapStrength; }
+
+    function startGame(custom){
+      if(running) return;
+      if(custom){ CONFIG.goalScore = custom.goalScore ?? CONFIG.goalScore; }
+      $('#goalHud').textContent = CONFIG.goalScore; $('#goalText').textContent = CONFIG.goalScore;
+      $('#intro').style.display='none'; running=true; resetGame();
+      if(CONFIG.music){ audio.currentTime=0; audio.play().catch(()=>{}); }
+      update();
+    }
+
+    function stopGame(){ running=false; cancelAnimationFrame(raf); }
+
+    function lose(){
+      stopGame();
+      flash('#ffd7d7');
+      $('#overlay').textContent = 'Ôi! Trượt rồi… bấm Space/Click để chơi lại';
+      setTimeout(()=>{ $('#intro').style.display='block'; }, 250);
+    }
+
+    // Confetti FX
+    const fx = $('#fx'); const fctx = fx.getContext('2d'); let pieces=[]; let rafFx=null;
+    function resizeFx(){ fx.width=innerWidth; fx.height=innerHeight }
+    addEventListener('resize', resizeFx); resizeFx();
+    function confetti(){
+      pieces = Array.from({length:isMobile ? 80 : 220},()=>({ x:rand(0,fx.width), y:rand(-20, -fx.height*0.4), r:rand(3,6), vx:rand(-1,1), vy:rand(2,4), rot:rand(0,Math.PI*2) }));
+      cancelAnimationFrame(rafFx);
+      (function draw(){
+        fctx.clearRect(0,0,fx.width,fx.height);
+        for(const p of pieces){
+          fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.rot);
+          fctx.fillStyle=['#ffd37a','#ff6b9a','#a0e3ff','#b9ffb1'][Math.floor(rand(0,4))];
+          fctx.fillRect(-p.r,-p.r,p.r*2,p.r*2);
+          fctx.restore();
+          p.x+=p.vx; p.y+=p.vy; p.vy*=1.001; p.rot+=0.05;
+          if(p.y>fx.height+20){ p.y=rand(-20,-200); p.x=rand(0,fx.width); }
+        }
+        rafFx=requestAnimationFrame(draw);
+      })();
+    }
+
+    function flash(color){
+      const f = create('div'); f.style.cssText = `position:fixed;inset:0;background:${color}33;pointer-events:none;z-index:8`;
+      document.body.appendChild(f); setTimeout(()=>f.remove(),260);
+    }
+
+    // ---- Story then open surprise ----
+    function playMoonStoryThenOpen() {
+      const story = $('#story');
+      if (!story) { openSurprise(); return; }
+
+      story.classList.add('show');
+      requestAnimationFrame(() => { story.classList.add('play'); });
+
+      const ting = document.getElementById('ting');
+
+      setTimeout(() => {
+        story.classList.add('storyEnd');
+        try { ting && ting.play(); } catch(e){}
+      }, 2600);
+
+      setTimeout(() => {
+        story.classList.remove('show','play','storyEnd');
+        openSurprise();
+      }, 3200);
+    }
+
+    function win(){
+      stopGame(); confetti(); flash('#b9ffb1');
+      playMoonStoryThenOpen();
+    }
+
+    // ===== Surprise modal + Password lock (NEW) =====
+    const modal = $('#modal'), grid = $('#grid'), modalCard = $('#modalCard');
+    const letterEl = $('#letter');
+    const lockBox = $('#lockBox');
+    const pwInp = $('#pw');
+    const unlockBtn = $('#unlockBtn');
+    const err = $('#err');
+    const hintTxt = $('#hintTxt');
+
+    function openSurprise(){
+      $('#title').textContent = CONFIG.messageTitle;
+      grid.innerHTML = '';
+      CONFIG.gallery.forEach(src => grid.appendChild(create('img', { src, alt: 'Kỷ niệm' })));
+
+      // Chuẩn bị khoá: làm mờ nội dung & hiển thị hộp mật khẩu
+      letterEl.textContent = '';          // chưa render thư
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      modalCard.classList.add('locked');
+      lockBox.style.display = 'grid';
+      hintTxt.textContent = CONFIG.passwordHint || '';
+
+      // Tự focus vào ô mật khẩu
+      setTimeout(()=> pwInp.focus(), 80);
+    }
+
+    // Gõ hiệu ứng đánh chữ chỉ sau khi mở khoá
+    function startTyping() {
+      const text = CONFIG.surpriseText;
+      let i = 0;
+      function type() {
+        if (i < text.length) {
+          letterEl.textContent += text.charAt(i);
+          i++;
+          setTimeout(type, 40);
+        }
+      }
+      setTimeout(type, 200);
+    }
+
+    function unlock() {
+      const val = (pwInp.value || '').trim();
+      if (!val) {
+        err.textContent = 'Hãy nhập mật khẩu nhé!';
+        lockBox.classList.remove('shake'); void lockBox.offsetWidth; lockBox.classList.add('shake');
+        return;
+      }
+      if (val === CONFIG.password) {
+        err.textContent = '';
+        lockBox.style.display = 'none';
+        modalCard.classList.remove('locked');
+        startTyping();
+      } else {
+        err.textContent = 'Sai mật khẩu rồi 🥺';
+        pwInp.select();
+        lockBox.classList.remove('shake'); void lockBox.offsetWidth; lockBox.classList.add('shake');
+      }
+    }
+
+    $('#closeModal').addEventListener('click', ()=>{ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); });
+    modal.addEventListener('click', e=>{ if(e.target===modal) modal.classList.remove('open'); });
+
+    unlockBtn.addEventListener('click', unlock);
+    pwInp.addEventListener('keydown', e=>{ if(e.key==='Enter') unlock(); });
+
+    // Controls
+    addEventListener('keydown', e=>{
+      if(e.key===' '){ e.preventDefault(); if(!running){ startGame(); } else { flap(); } }
+    });
+    addEventListener('pointerdown', ()=>{ if(!running){ startGame(); } else { flap(); } });
+
+    // Buttons
+    $('#startBtn').addEventListener('click', ()=> startGame());
+    $('#practiceBtn').addEventListener('click', ()=> startGame({goalScore:6}));
+  
+// === Auto degrade heavy effects when FPS is low ===
+let __lastTime = performance.now(), __frames = 0;
+setInterval(() => {
+  const now = performance.now();
+  __frames++;
+  if (now - __lastTime >= 2000) { // check every ~2s
+    const fps = __frames / 2;
+    if (fps < 25) {
+      document.querySelectorAll('.card, .modal-card').forEach(el => el.style.backdropFilter = 'none');
+      document.querySelectorAll('*').forEach(el => { 
+        const s = getComputedStyle(el);
+        if (s.boxShadow && s.boxShadow !== 'none') el.style.boxShadow = 'none';
+      });
+    }
+    __frames = 0;
+    __lastTime = now;
+  }
+}, 1000);
+
+</script>
+</body>
+</html>
